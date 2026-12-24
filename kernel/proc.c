@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "lab.h"
 
 struct cpu cpus[NCPU];
 
@@ -132,6 +133,13 @@ found:
     return 0;
   }
 
+  // Allocate the shared PID page (needs p->pid, set above).
+  if(usyscall_alloc(p) < 0){
+    freeproc(p);
+    release(&p->lock);
+    return 0;
+  }
+
   // An empty user page table.
   p->pagetable = proc_pagetable(p);
   if(p->pagetable == 0){
@@ -158,6 +166,7 @@ freeproc(struct proc *p)
   if(p->trapframe)
     kfree((void*)p->trapframe);
   p->trapframe = 0;
+  usyscall_free(p);
   if(p->pagetable)
     proc_freepagetable(p->pagetable, p->sz);
   p->pagetable = 0;
@@ -202,6 +211,14 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
+  // map the shared PID page just below the trapframe.
+  if(usyscall_map(pagetable, p) < 0){
+    uvmunmap(pagetable, TRAPFRAME, 1, 0);
+    uvmunmap(pagetable, TRAMPOLINE, 1, 0);
+    uvmfree(pagetable, 0);
+    return 0;
+  }
+
   return pagetable;
 }
 
@@ -212,6 +229,7 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
 {
   uvmunmap(pagetable, TRAMPOLINE, 1, 0);
   uvmunmap(pagetable, TRAPFRAME, 1, 0);
+  usyscall_unmap(pagetable);
   uvmfree(pagetable, sz);
 }
 
