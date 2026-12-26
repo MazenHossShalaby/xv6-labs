@@ -30,9 +30,7 @@ OBJS = \
   $K/sysfile.o \
   $K/kernelvec.o \
   $K/plic.o \
-  $K/virtio_disk.o \
-  $K/part1_usyscall.o \
-  $K/part2_vmprint.o
+  $K/virtio_disk.o
 
 OBJS_KCSAN = \
   $K/start.o \
